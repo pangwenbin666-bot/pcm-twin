@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>PCM-Twin | 动力电池相变热管理交互式模拟器</title>
+ <style>
+ /* =====================================================================
+ DESIGN TOKENS & RESET (100% Offline, High-Contrast Scientific Light)
+ ===================================================================== */
+ :root {
+ --bg: #F8FAFC;
+ --surface: #FFFFFF;
+ --surface-subtle: #F1F5F9;
+ --border: #E2E8F0;
+ --border-strong: #CBD5E1;
+ --text: #0F172A;
+ --text-secondary: #475569;
+ --text-muted: #64748B;
+
+ --bare: #DC2626;
+ --pure: #D97706;
+ --comp: #0D9488;
+ --comp-soft: rgba(13, 148, 136, 0.12);
+ --pure-soft: rgba(217, 119, 6, 0.12);
+
+ --safe-bg: #ECFDF5;
+ --safe-fg: #065F46;
+ --safe-bd: #A7F3D0;
+
+ --caution-bg: #FFFBEB;
+ --caution-fg: #92400E;
+ --caution-bd: #FDE68A;
+
+ --crit-bg: #FEF2F2;
+ --crit-fg: #991B1B;
+ --crit-bd: #FECACA;
+
+ --radius: 14px;
+ --radius-sm: 9px;
+ --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+ --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+ --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+ --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+ }
+
+ * { box-sizing: border-box; margin: 0; padding: 0; }
+ html, body {
+ height: 100%;
+ background: var(--bg);
+ color: var(--text);
+ font-family: var(--font-sans);
+ -webkit-font-smoothing: antialiased;
+ line-height: 1.45;
+ }
+
+ button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+ .mono { font-family: var(--font-mono); }
+
+ /* =====================================================================
+ TOP HEADER
+ ===================================================================== */
+ .header {
+ position: sticky;
+ top: 0;
+ z-index: 30;
+ background: rgba(255, 255, 255, 0.94);
+ backdrop-filter: blur(8px);
+ border-bottom: 1px solid var(--border);
+ }
+ .header-inner {
+ max-width: 1560px;
+ margin: 0 auto;
+ padding: 12px 20px;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ flex-wrap: wrap;
+ }
+ .brand {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ min-width: 0;
+ }
+ .brand-mark {
+ width: 38px;
+ height: 38px;
+ border-radius: 10px;
+ background: linear-gradient(135deg, #0D9488, #0F766E);
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ color: #FFFFFF;
+ flex-shrink: 0;
+ box-shadow: 0 2px 6px rgba(13, 148, 136, 0.3);
+ }
+ .brand-text { min-width: 0; }
+ .brand-title-row {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ flex-wrap: wrap;
+ }
+ .brand-title {
+ font-size: 18px;
+ font-weight: 700;
+ letter-spacing: -0.02em;
+ color: var(--text);
+ }
+ .model-badge {
+ font-size: 11px;
+ font-weight: 600;
+ padding: 2px 8px;
+ border-radius: 999px;
+ background: #F0FDFA;
+ color: #0F766E;
+ border: 1px solid #99F6E4;
+ white-space: nowrap;
+ }
+ .brand-sub {
+ font-size: 12px;
+ color: var(--text-muted);
+ margin-top: 1px;
+ }
+
+ .header-actions {
+ display: flex;
+ align-items: center;
+ gap: 10px;
+ flex-shrink: 0;
+ }
+
+ /* Prominent Segmented Language Toggle */
+ .lang-toggle {
+ display: inline-flex;
+ background: var(--surface-subtle);
+ border: 1px solid var(--border-strong);
+ border-radius: 999px;
+ padding: 2px;
+ }
+ .lang-btn {
+ font-size: 12px;
+ font-weight: 600;
+ padding: 5px 12px;
+ border-radius: 999px;
+ color: var(--text-secondary);
+ transition: all 0.15s ease;
+ }
+ .lang-btn.active {
+ background: var(--text);
+ color: #FFFFFF;
+ box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+ }
+
+ .btn-outline {
+ display: inline-flex;
+ align-items: center;
+ gap: 6px;
+ padding: 7px 12px;
+ border-radius: var(--radius-sm);
+ border: 1px solid var(--border-strong);
+ background: var(--surface);
+ font-size: 12px;
+ font-weight: 600;
+ color: var(--text-secondary);
+ transition: background 0.15s ease, border-color 0.15s ease;
+ }
+ .btn-outline:hover { background: var(--surface-subtle); border-color: #94A3B8; }
+
+ .btn-primary {
+ display: inline-flex;
+ align-items: center;
+ gap: 6px;
+ padding: 8px 14px;
+ border-radius: var(--radius-sm);
+ background: var(--comp);
+ color: #FFFFFF;
+ font-size: 12px;
+ font-weight: 600;
+ box-shadow: 0 1px 3px rgba(13, 148, 136, 0.3);
+ transition: background 0.15s ease;
+ }
+ .btn-primary:hover { background: #0F766E; }
+
+ /* =====================================================================
+ LAYOUT
+ ===================================================================== */
+ .layout {
+ max-width: 1560px;
+ margin: 0 auto;
+ display: grid;
+ grid-template-columns: 320px minmax(0, 1fr);
+ gap: 20px;
+ padding: 20px;
+ align-items: start;
+ }
+ @media (max-width: 1024px) {
+ .layout { grid-template-columns: 1fr; padding: 14px; gap: 16px; }
+ }
+
+ /* =====================================================================
+ SIDEBAR CONTROLS
+ ===================================================================== */
+ .sidebar {
+ background: var(--surface);
+ border: 1px solid var(--border);
+ border-radius: var(--radius);
+ padding: 18px;
+ box-shadow: var(--shadow-sm);
+ position: sticky;
+ top: 78px;
+ display: flex;
+ flex-direction: column;
+ gap: 16px;
+ }
+ @media (max-width: 1024px) { .sidebar { position: static; } }
+
+ .section-label {
+ font-size: 11px;
+ font-weight: 700;
+ text-transform: uppercase;
+ letter-spacing: 0.05em;
+ color: var(--text-muted);
+ margin-bottom: 8px;
+ }
+
+ .preset-grid {
+ display: grid;
+ grid-template-columns: 1fr 1fr;
+ gap: 6px;
+ }
+ .preset-btn {
+ font-size: 12px;
+ font-weight: 600;
+ padding: 7px 8px;
+ border-radius: var(--radius-sm);
+ border: 1px solid var(--border);
+ background: var(--bg);
+ color: var(--text-secondary);
+ text-align: center;
+ transition: all 0.15s ease;
+ }
+ .preset-btn:hover { border-color: var(--comp); color: var(--comp); }
+ .preset-btn.active {
+ background: #F0FDFA;
+ border-color: var(--comp);
+ color: #0F766E;
+ }
+ .preset-btn.span-2 { grid-column: span 2; }
+
+ .divider { height: 1px; background: var(--border); }
+
+ .slider-group { display: flex; flex-direction: column; gap: 5px; }
+ .slider-header {
+ display: flex;
+ align-items: baseline;
+ justify-content: space-between;
+ gap: 8px;
+ }
+ .slider-name {
+ font-size: 12.5px;
+ font-weight: 600;
+ color: var(--text);
+ }
+ .slider-value {
+ font-family: var(--font-mono);
+ font-size: 12.5px;
+ font-weight: 700;
+ color: var(--comp);
+ }
+ .slider-hint {
+ display: flex;
+ justify-content: space-between;
+ font-size: 10.5px;
+ color: var(--text-muted);
+ font-family: var(--font-mono);
+ }
+
+ input[type="range"] {
+ -webkit-appearance: none;
+ appearance: none;
+ width: 100%;
+ height: 6px;
+ border-radius: 999px;
+ background: #E2E8F0;
+ outline: none;
+ cursor: pointer;
+ }
+ input[type="range"]::-webkit-slider-thumb {
+ -webkit-appearance: none;
+ appearance: none;
+ width: 16px;
+ height: 16px;
+ border-radius: 50%;
+ background: var(--text);
+ border: 2px solid #FFFFFF;
+ box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+ transition: transform 0.12s ease;
+ }
+ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+ input[type="range"]::-moz-range-thumb {
+ width: 16px;
+ height: 16px;
+ border-radius: 50%;
+ background: var(--text);
+ border: 2px solid #FFFFFF;
+ box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+ }
+
+ .spec-box {
+ background: var(--bg);
+ border: 1px solid var(--border);
+ border-radius: var(--radius-sm);
+ padding: 10px 12px;
+ font-size: 11px;
+ color: var(--text-secondary);
+ display: flex;
+ flex-direction: column;
+ gap: 4px;
+ }
+ .spec-box-title { font-weight: 700; color: var(--text); margin-bottom: 2px; }
+ .spec-row { display: flex; justify-content: space-between; font-family: var(--font-mono); }
+
+ /* =====================================================================
+ MAIN CONTENT
+ ===================================================================== */
+ .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+ /* KPI Row */
+ .kpi-grid {
+ display: grid;
+ grid-template-columns: repeat(4, minmax(0, 1fr));
+ gap: 14px;
+ }
+ @media (max-width: 1280px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+ @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+ .kpi-card {
+ background: var(--surface);
+ border: 1px solid var(--border);
+ border-radius: var(--radius);
+ padding: 14px 16px;
+ box-shadow: var(--shadow-sm);
+ display: flex;
+ flex-direction: column;
+ justify-content: space-between;
+ gap: 8px;
+ }
+ .kpi-top {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 8px;
+ }
+ .kpi-label {
+ font-size: 12px;
+ font-weight: 600;
+ color: var(--text-muted);
+ }
+ .pill {
+ font-size: 11px;
+ font-weight: 700;
+ padding: 2px 8px;
+ border-radius: 999px;
+ white-space: nowrap;
+ border: 1px solid transparent;
+ }
+ .pill-safe { background: var(--safe-bg); color: var(--safe-fg); border-color: var(--safe-bd); }
+ .pill-caution { background: var(--caution-bg); color: var(--caution-fg); border-color: var(--caution-bd); }
+ .pill-crit { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
+
+ .kpi-val-row {
+ display: flex;
+ align-items: baseline;
+ justify-content: space-between;
+ gap: 8px;
+ flex-wrap: wrap;
+ }
+ .kpi-value {
+ font-family: var(--font-mono);
+ font-size: 24px;
+ font-weight: 700;
+ letter-spacing: -0.02em;
+ color: var(--text);
+ }
+ .kpi-sub {
+ font-size: 11.5px;
+ font-weight: 600;
+ color: var(--text-muted);
+ font-family: var(--font-mono);
+ }
+
+ /* Insight Banner */
+ .insight {
+ border-radius: var(--radius);
+ padding: 13px 16px;
+ border: 1px solid var(--safe-bd);
+ background: var(--safe-bg);
+ color: var(--safe-fg);
+ display: flex;
+ align-items: flex-start;
+ gap: 10px;
+ font-size: 13px;
+ line-height: 1.5;
+ }
+ .insight.warn {
+ border-color: var(--caution-bd);
+ background: var(--caution-bg);
+ color: var(--caution-fg);
+ }
+ .insight.crit {
+ border-color: var(--crit-bd);
+ background: var(--crit-bg);
+ color: var(--crit-fg);
+ }
+ .insight-icon { flex-shrink: 0; margin-top: 2px; font-size: 16px; }
+ .insight-title { font-weight: 700; margin-bottom: 2px; }
+ .insight-body { font-size: 12.5px; opacity: 0.92; }
+
+ /* Chart Cards */
+ .card {
+ background: var(--surface);
+ border: 1px solid var(--border);
+ border-radius: var(--radius);
+ padding: 16px 18px;
+ box-shadow: var(--shadow-sm);
+ }
+ .card-header {
+ display: flex;
+ align-items: flex-start;
+ justify-content: space-between;
+ gap: 12px;
+ margin-bottom: 10px;
+ flex-wrap: wrap;
+ }
+ .card-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+ .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+ .legend {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ flex-wrap: wrap;
+ font-size: 11.5px;
+ font-weight: 600;
+ color: var(--text-secondary);
+ }
+ .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+ .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+ .swatch-dashed {
+ width: 14px;
+ height: 0;
+ border-top: 2.5px dashed var(--bare);
+ display: inline-block;
+ }
+ .swatch-mass {
+ width: 14px;
+ height: 0;
+ border-top: 2px dashed #64748B;
+ display: inline-block;
+ }
+
+ .chart-wrap { position: relative; width: 100%; height: 320px; }
+ .chart-wrap.sm { height: 260px; }
+ canvas.chart { display: block; width: 100%; height: 100%; touch-action: none; }
+
+ .tooltip {
+ position: absolute;
+ pointer-events: none;
+ display: none;
+ z-index: 20;
+ background: rgba(15, 23, 42, 0.94);
+ color: #F8FAFC;
+ font-family: var(--font-mono);
+ font-size: 11px;
+ line-height: 1.5;
+ padding: 8px 11px;
+ border-radius: 9px;
+ box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+ white-space: nowrap;
+ }
+
+ .charts-two-col {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ gap: 16px;
+ }
+ @media (max-width: 960px) { .charts-two-col { grid-template-columns: 1fr; } }
+
+ /* Action Bar */
+ .action-bar {
+ background: var(--surface);
+ border: 1px solid var(--border);
+ border-radius: var(--radius);
+ padding: 14px 18px;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ flex-wrap: wrap;
+ box-shadow: var(--shadow-sm);
+ }
+ .action-info { font-size: 12px; color: var(--text-muted); }
+ .action-info strong { color: var(--text); }
+ .action-btns { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+ .footer {
+ text-align: center;
+ font-size: 11px;
+ color: var(--text-muted);
+ padding: 4px 0 12px;
+ }
+
+ /* =====================================================================
+ MODAL (Assumptions & Equations)
+ ===================================================================== */
+ .modal-backdrop {
+ position: fixed;
+ inset: 0;
+ z-index: 50;
+ background: rgba(15, 23, 42, 0.55);
+ backdrop-filter: blur(4px);
+ display: none;
+ align-items: center;
+ justify-content: center;
+ padding: 16px;
+ }
+ .modal-backdrop.open { display: flex; }
+ .modal {
+ background: var(--surface);
+ border: 1px solid var(--border);
+ border-radius: 16px;
+ max-width: 760px;
+ width: 100%;
+ max-height: 86vh;
+ overflow-y: auto;
+ box-shadow: var(--shadow-md);
+ }
+ .modal-head {
+ position: sticky;
+ top: 0;
+ background: var(--surface);
+ border-bottom: 1px solid var(--border);
+ padding: 16px 20px;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ }
+ .modal-title { font-size: 16px; font-weight: 700; color: var(--text); }
+ .modal-close {
+ width: 30px;
+ height: 30px;
+ border-radius: 8px;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ font-size: 18px;
+ color: var(--text-muted);
+ }
+ .modal-close:hover { background: var(--surface-subtle); color: var(--text); }
+ .modal-body {
+ padding: 18px 20px 22px;
+ display: flex;
+ flex-direction: column;
+ gap: 16px;
+ font-size: 13px;
+ color: var(--text-secondary);
+ }
+ .modal-body h4 {
+ font-size: 13.5px;
+ font-weight: 700;
+ color: var(--text);
+ margin-bottom: 6px;
+ }
+ .eq-box {
+ background: var(--bg);
+ border: 1px solid var(--border);
+ border-radius: 10px;
+ padding: 12px 14px;
+ font-family: var(--font-mono);
+ font-size: 12px;
+ line-height: 1.75;
+ color: var(--text);
+ overflow-x: auto;
+ }
+ .disclaimer-box {
+ background: var(--caution-bg);
+ border: 1px solid var(--caution-bd);
+ color: var(--caution-fg);
+ border-radius: 10px;
+ padding: 10px 12px;
+ font-size: 12px;
+ line-height: 1.5;
+ }
+ .data-table {
+ width: 100%;
+ border-collapse: collapse;
+ font-size: 12px;
+ border: 1px solid var(--border);
+ border-radius: 10px;
+ overflow: hidden;
+ }
+ .data-table th, .data-table td {
+ padding: 8px 10px;
+ border-bottom: 1px solid var(--border);
+ text-align: left;
+ }
+ .data-table th {
+ background: var(--surface-subtle);
+ color: var(--text);
+ font-weight: 700;
+ }
+ .data-table tr:last-child td { border-bottom: none; }
+ .modal-list { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
+
+ /* Toast */
+ .toast {
+ position: fixed;
+ bottom: 20px;
+ right: 20px;
+ z-index: 60;
+ background: var(--text);
+ color: #FFFFFF;
+ padding: 10px 16px;
+ border-radius: 10px;
+ font-size: 12.5px;
+ font-weight: 600;
+ box-shadow: var(--shadow-md);
+ display: none;
+ }
+ .toast.show { display: block; }
+ </style>
+</head>
+<body>
+
+ <!-- ====================================================================
+ TOP HEADER
+ ==================================================================== -->
+ <header class="header">
+ <div class="header-inner">
+ <div class="brand">
+ <div class="brand-mark" aria-hidden="true">
+ <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+ <path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h8l-1 8 10-12h-8l1-8z" />
+ </svg>
+ </div>
+ <div class="brand-text">
+ <div class="brand-title-row">
+ <h1 class="brand-title">PCM-Twin</h1>
+ <span class="model-badge" id="modelBadge"></span>
+ </div>
+ <p class="brand-sub" id="brandSub"></p>
+ </div>
+ </div>
+
+ <div class="header-actions">
+ <button type="button" class="btn-outline" id="openModalBtn"></button>
+ <div class="lang-toggle" role="group" aria-label="Language toggle">
+ <button type="button" class="lang-btn active" id="langZhBtn">中文</button>
+ <button type="button" class="lang-btn" id="langEnBtn">EN</button>
+ </div>
+ </div>
+ </div>
+ </header>
+
+ <!-- ====================================================================
+ MAIN WORKSPACE
+ ==================================================================== -->
+ <div class="layout">
+ <!-- Left Sidebar Controls -->
+ <aside class="sidebar">
+ <div>
+ <div class="section-label" id="lblPresets"></div>
+ <div class="preset-grid">
+ <button type="button" class="preset-btn" data-preset="daily"></button>
+ <button type="button" class="preset-btn" data-preset="highway"></button>
+ <button type="button" class="preset-btn active" data-preset="supercharge"></button>
+ <button type="button" class="preset-btn" data-preset="summer"></button>
+ <button type="button" class="preset-btn span-2" data-preset="wrongTm"></button>
+ </div>
+ </div>
+
+ <div class="divider"></div>
+
+ <!-- C-Rate -->
+ <div class="slider-group">
+ <div class="slider-header">
+ <label class="slider-name" for="cRateSlider" id="lblCRate"></label>
+ <span class="slider-value" id="valCRate"></span>
+ </div>
+ <input type="range" id="cRateSlider" min="1.0" max="4.0" step="0.5" value="3.0" />
+ <div class="slider-hint"><span>1.0C</span><span id="hintPower"></span><span>4.0C</span></div>
+ </div>
+
+ <!-- Ambient Temp -->
+ <div class="slider-group">
+ <div class="slider-header">
+ <label class="slider-name" for="tAmbSlider" id="lblTAmb"></label>
+ <span class="slider-value" id="valTAmb"></span>
+ </div>
+ <input type="range" id="tAmbSlider" min="15" max="45" step="1" value="25" />
+ <div class="slider-hint"><span>15°C</span><span>30°C</span><span>45°C</span></div>
+ </div>
+
+ <!-- Melting Point -->
+ <div class="slider-group">
+ <div class="slider-header">
+ <label class="slider-name" for="tMeltSlider" id="lblTMelt"></label>
+ <span class="slider-value" id="valTMelt"></span>
+ </div>
+ <input type="range" id="tMeltSlider" min="28" max="55" step="1" value="38" />
+ <div class="slider-hint"><span>28°C</span><span>38°C</span><span>55°C</span></div>
+ </div>
+
+ <!-- Latent Heat -->
+ <div class="slider-group">
+ <div class="slider-header">
+ <label class="slider-name" for="latentSlider" id="lblLatent"></label>
+ <span class="slider-value" id="valLatent"></span>
+ </div>
+ <input type="range" id="latentSlider" min="120" max="260" step="10" value="200" />
+ <div class="slider-hint"><span>120</span><span id="hintCompL"></span><span>260</span></div>
+ </div>
+
+ <!-- Thickness -->
+ <div class="slider-group">
+ <div class="slider-header">
+ <label class="slider-name" for="thickSlider" id="lblThick"></label>
+ <span class="slider-value" id="valThick"></span>
+ </div>
+ <input type="range" id="thickSlider" min="1" max="15" step="0.5" value="5" />
+ <div class="slider-hint"><span>1 mm</span><span>5 mm</span><span>15 mm</span></div>
+ </div>
+
+ <button type="button" class="btn-outline" id="resetBtn" style="justify-content:center;"></button>
+
+ <div class="spec-box">
+ <div class="spec-box-title" id="specTitle"></div>
+ <div class="spec-row"><span id="specCapLbl"></span><span>50 Ah</span></div>
+ <div class="spec-row"><span id="specMassLbl"></span><span>0.85 kg / 1000 J/kg·K</span></div>
+ <div class="spec-row"><span id="specResLbl"></span><span>1.75 mΩ</span></div>
+ <div class="spec-row"><span id="specAreaLbl"></span><span>0.045 m²</span></div>
+ <div class="spec-row"><span id="specAirLbl"></span><span>10 W/(m²·K)</span></div>
+ </div>
+ </aside>
+
+ <!-- Main Dashboard -->
+ <main class="main">
+ <!-- 4 KPI Cards -->
+ <section class="kpi-grid">
+ <div class="kpi-card">
+ <div class="kpi-top">
+ <span class="kpi-label" id="kpi1Lbl"></span>
+ <span class="pill" id="kpi1Pill"></span>
+ </div>
+ <div class="kpi-val-row">
+ <span class="kpi-value" id="kpi1Val">--</span>
+ <span class="kpi-sub" id="kpi1Sub">--</span>
+ </div>
+ </div>
+
+ <div class="kpi-card">
+ <div class="kpi-top">
+ <span class="kpi-label" id="kpi2Lbl"></span>
+ <span class="pill" id="kpi2Pill"></span>
+ </div>
+ <div class="kpi-val-row">
+ <span class="kpi-value" id="kpi2Val">--</span>
+ <span class="kpi-sub" id="kpi2Sub">--</span>
+ </div>
+ </div>
+
+ <div class="kpi-card">
+ <div class="kpi-top">
+ <span class="kpi-label" id="kpi3Lbl"></span>
+ </div>
+ <div class="kpi-val-row">
+ <span class="kpi-value" id="kpi3Val">--</span>
+ <span class="kpi-sub" id="kpi3Sub">--</span>
+ </div>
+ </div>
+
+ <div class="kpi-card">
+ <div class="kpi-top">
+ <span class="kpi-label" id="kpi4Lbl"></span>
+ </div>
+ <div class="kpi-val-row">
+ <span class="kpi-value" id="kpi4Val">--</span>
+ <span class="kpi-sub" id="kpi4Sub">--</span>
+ </div>
+ </div>
+ </section>
+
+ <!-- Dynamic Engineering Insight Banner -->
+ <section class="insight" id="insightBanner">
+ <div class="insight-icon" id="insightIcon"></div>
+ <div>
+ <div class="insight-title" id="insightTitle"></div>
+ <div class="insight-body" id="insightBody"></div>
+ </div>
+ </section>
+
+ <!-- Chart 1: Temperature Evolution -->
+ <section class="card">
+ <div class="card-header">
+ <div>
+ <h2 class="card-title" id="c1Title"></h2>
+ <p class="card-sub" id="c1Sub"></p>
+ </div>
+ <div class="legend">
+ <span class="legend-item"><span class="swatch-dashed"></span><span id="legBare"></span></span>
+ <span class="legend-item"><span class="swatch" style="background:var(--pure)"></span><span id="legPure"></span></span>
+ <span class="legend-item"><span class="swatch" style="background:var(--comp); height:3.5px;"></span><span id="legComp"></span></span>
+ </div>
+ </div>
+ <div class="chart-wrap">
+ <canvas id="tempChart" class="chart"></canvas>
+ <div id="tempTooltip" class="tooltip"></div>
+ </div>
+ </section>
+
+ <!-- Bottom 2 Charts -->
+ <section class="charts-two-col">
+ <div class="card">
+ <div class="card-header">
+ <div>
+ <h2 class="card-title" id="c2Title"></h2>
+ <p class="card-sub" id="c2Sub"></p>
+ </div>
+ <div class="legend">
+ <span class="legend-item"><span class="swatch" style="background:var(--pure)"></span><span id="legPure2"></span></span>
+ <span class="legend-item"><span class="swatch" style="background:var(--comp)"></span><span id="legComp2"></span></span>
+ </div>
+ </div>
+ <div class="chart-wrap sm">
+ <canvas id="meltChart" class="chart"></canvas>
+ <div id="meltTooltip" class="tooltip"></div>
+ </div>
+ </div>
+
+ <div class="card">
+ <div class="card-header">
+ <div>
+ <h2 class="card-title" id="c3Title"></h2>
+ <p class="card-sub" id="c3Sub"></p>
+ </div>
+ <div class="legend">
+ <span class="legend-item"><span class="swatch" style="background:var(--pure)"></span><span id="legPure3"></span></span>
+ <span class="legend-item"><span class="swatch" style="background:var(--comp)"></span><span id="legComp3"></span></span>
+ <span class="legend-item"><span class="swatch-mass"></span><span id="legMass3"></span></span>
+ </div>
+ </div>
+ <div class="chart-wrap sm">
+ <canvas id="sweepChart" class="chart"></canvas>
+ <div id="sweepTooltip" class="tooltip"></div>
+ </div>
+ </div>
+ </section>
+
+ <!-- Utilities Bar -->
+ <section class="action-bar">
+ <div class="action-info" id="actionInfo"></div>
+ <div class="action-btns">
+ <button type="button" class="btn-primary" id="exportCsvBtn"></button>
+ <button type="button" class="btn-outline" id="copyPitchBtn"></button>
+ </div>
+ </section>
+
+ <footer class="footer" id="footerText"></footer>
+ </main>
+ </div>
+
+ <!-- ====================================================================
+ MODAL: ASSUMPTIONS & EQUATIONS
+ ==================================================================== -->
+ <div class="modal-backdrop" id="modelModal">
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+ <div class="modal-head">
+ <div class="modal-title" id="modalTitle"></div>
+ <button type="button" class="modal-close" id="closeModalBtn" aria-label="Close">&times;</button>
+ </div>
+ <div class="modal-body" id="modalBody"></div>
+ </div>
+ </div>
+
+ <!-- Toast Notification -->
+ <div class="toast" id="toast"></div>
+
+ <!-- ====================================================================
+ SCRIPT: I18N, PHYSICS ENGINE, CHARTS, INTERACTIONS
+ ==================================================================== -->
+ <script>
+ (() => {
+ // ------------------------------------------------------------------
+ // 1. I18N DICTIONARY (100% UI coverage)
+ // ------------------------------------------------------------------
+ const I18N = {
+ zh: {
+ pageTitle: "PCM-Twin | 动力电池相变热管理交互式模拟器",
+ modelBadge: "简化概念模型 · 公开文献典型参数",
+ brandSub: "面向快充动力电池的相变材料（PCM）被动热管理数字原型 · 储能赛道",
+ btnModel: "假设与公式",
+ lblPresets: "典型工况预设",
+ presets: {
+ daily: "日常 1C",
+ highway: "高速 2C",
+ supercharge: "极速 3C 超充",
+ summer: "高温夏季 38°C",
+ wrongTm: "熔点选错演示 (T_m=30°C)"
+ },
+ lblCRate: "充电倍率 (C-Rate)",
+ lblTAmb: "环境温度 (T_amb)",
+ lblTMelt: "PCM 熔点 (T_m)",
+ lblLatent: "潜热值 (L_pure)",
+ lblThick: "PCM 厚度 (d)",
+ compLHint: v => `复合: ${v} kJ/kg (0.85×)`,
+ resetBtn: "恢复默认参数",
+ specTitle: "参考方形电芯参数 (50 Ah)",
+ specCapLbl: "标称容量",
+ specMassLbl: "质量 / 比热容",
+ specResLbl: "等效内阻 R_eff",
+ specAreaLbl: "有效接触面积 A",
+ specAirLbl: "自然对流 h_air",
+
+ safe: "正常安全",
+ caution: "警戒注意",
+ crit: "过热风险",
+
+ kpi1Lbl: "复合 EG-PCM 峰值温度",
+ kpi1Sub: d => `较自然散热降低 ${d.toFixed(1)} °C`,
+ kpi2Lbl: "纯石蜡 vs 复合温差",
+ kpi2Sub: "导热强化收益",
+ kpi3Lbl: "复合 PCM 附加质量",
+ kpi3Sub: pct => `占电芯质量 ${pct.toFixed(1)}%`,
+ kpi4Lbl: "结束时 PCM 融化比例",
+ kpi4Sub: p => `纯石蜡 ${p.toFixed(0)}% 已融化`,
+
+ c1Title: "电芯温度演化曲线 (°C vs. 分钟)",
+ c1Sub: "悬停或滑动查看充电窗口 (1200 s = 20 分钟) 内的精确温度对比",
+ c2Title: "PCM 融化比例曲线 (% vs. 分钟)",
+ c2Sub: "0% = 完全固态，100% = 潜热完全耗尽（对比吸热调动速度）",
+ c3Title: "厚度权衡扫描图 (1–15 mm)",
+ c3Sub: "左轴：峰值温度 (°C) · 右轴虚线：复合 PCM 附加质量 (g)",
+
+ legBare: "自然散热 (无 PCM)",
+ legPure: "纯石蜡 PCM (k=0.2)",
+ legComp: "复合 EG-PCM (k=5.0)",
+ legMass: "附加质量 (g)",
+
+ axisTime: "时间 (分钟)",
+ axisTemp: "温度 (°C)",
+ axisMelt: "融化比例 (%)",
+ axisThick: "PCM 厚度 (mm)",
+ axisMass: "质量 (g)",
+ bandMelt: tm => `相变融化区 (${tm}±1°C)`,
+ line45: "警戒 45°C",
+ line55: "过热 55°C",
+
+ phaseCharge: "快充阶段",
+ ttBare: "自然散热",
+ ttPure: "纯石蜡",
+ ttComp: "复合 EG",
+ ttMelted: "已融化",
+ ttThick: "厚度",
+ ttMass: "附加质量",
+
+ actionInfo: "<strong>Devpost 交件与面试辅助：</strong>导出离线 CSV 时序数据，或一键复制可直接用于面试/项目页的精简摘要。",
+ exportCsvBtn: "导出 CSV 数据",
+ copyPitchBtn: "复制项目摘要",
+ toastCsv: "CSV 数据已开始下载",
+ toastCopy: "摘要已复制到剪贴板！",
+ footerText: "PCM-Twin · 双节点焓法交互模拟器 · 专为 Future Materials 国际学生挑战赛（储能赛道）与面试演示打造",
+
+ modalTitle: "物理模型假设与控制方程",
+ modalHtml: `
+ <div class="disclaimer-box">
+ <strong>数据声明：</strong>本工具全部参数均取自公开文献典型量级，仅用于概念演示与多方案趋势对比，<strong>不包含</strong>任何实验室未公开配方或实测数据。
+ </div>
+ <div>
+ <h4>1. 双节点焓法控制方程（RK2 / Heun 积分，dt = 0.25 s）</h4>
+ <div class="eq-box">
+ <div><strong>产热功率：</strong>Q_gen = I² · R_eff &nbsp;(其中 I = C_rate × 50 A，充电窗口 1200 s)</div>
+ <div><strong>无 PCM 基准：</strong>C_cell · dT_c/dt = Q_gen − h_air · A · (T_c − T_amb)</div>
+ <div><strong>PCM 电芯节点：</strong>C_cell · dT_c/dt = Q_gen − (T_c − T_p) / R_cp</div>
+ <div><strong>PCM 材料节点：</strong>dH_p/dt = (T_c − T_p) / R_cp − h_air · A · (T_p − T_amb)</div>
+ <div><strong>热阻网络：</strong>R_cp = R_contact + (d / 2) / (k_pcm · A)，R_contact = 0.015 K/W</div>
+ </div>
+ </div>
+ <div>
+ <h4>2. 分段线性焓-温度反演（相变糊状区 ΔT_m = 2.0 °C）</h4>
+ <div class="eq-box">
+ <div>T_solid = T_m − 1.0 °C &nbsp;|&nbsp; T_liquid = T_m + 1.0 °C</div>
+ <div>H_s = m_p · c_p · T_solid &nbsp;|&nbsp; H_l = H_s + m_p · L + m_p · c_p · ΔT_m</div>
+ <div>• H_p ≤ H_s：f_l = 0，T_p = H_p / (m_p · c_p)（固态显热）</div>
+ <div>• H_s &lt; H_p &lt; H_l：f_l = (H_p − H_s)/(H_l − H_s)，T_p = T_solid + f_l · ΔT_m（潜热平台）</div>
+ <div>• H_p ≥ H_l：f_l = 1，T_p = T_liquid + (H_p − H_l)/(m_p · c_p)（液态显热）</div>
+ </div>
+ </div>
+ <div>
+ <h4>3. 公开文献典型参数表</h4>
+ <table class="data-table">
+ <thead>
+ <tr><th>参数</th><th>自然散热基准</th><th>纯石蜡 PCM</th><th>膨胀石墨复合 EG-PCM</th></tr>
+ </thead>
+ <tbody>
+ <tr><td>导热系数 k (W/m·K)</td><td>—</td><td>0.2</td><td>5.0</td></tr>
+ <tr><td>密度 ρ (kg/m³)</td><td>—</td><td>850</td><td>900</td></tr>
+ <tr><td>比热容 c_p (J/kg·K)</td><td>1000 (电芯 0.85 kg)</td><td>2100</td><td>1800</td></tr>
+ <tr><td>相变潜热 L (kJ/kg)</td><td>—</td><td>滑块可调 (默认 200)</td><td>0.85 × L（扣除约 15 wt% 骨架）</td></tr>
+ <tr><td>自然对流 h_air</td><td>10 W/(m²·K)</td><td>10 W/(m²·K)</td><td>10 W/(m²·K)</td></tr>
+ </tbody>
+ </table>
+ </div>
+ <div>
+ <h4>4. 模型边界与局限性</h4>
+ <ul class="modal-list">
+ <li><strong>集总参数近似：</strong>假设电芯与 PCM 各自内部温度均匀，忽略电芯极耳局部热点。</li>
+ <li><strong>恒定环境与内阻：</strong>未计入 R_eff 随 SOC/温度的变化及电化学熵热。</li>
+ <li><strong>简化接触热阻：</strong>固定 R_contact = 0.015 K/W，未考虑电池长期循环老化或膨胀应力。</li>
+ </ul>
+ </div>
+ `,
+ insights: {
+ preMelted: (tAmb, tMelt) => ({
+ level: "crit", icon: "⚠️",
+ title: `相变材料提前失效（环境温度 ${tAmb}°C ≥ 熔点 ${tMelt}°C - 1°C）`,
+ body: `充电尚未开始，PCM 已进入融化甚至全液态区间，丧失了绝大部分潜热吸热缓冲能力。请提高 PCM 熔点 T_m 或加强环境预冷。`
+ }),
+ highTm: (tMelt, peakComp) => ({
+ level: "warn", icon: "🌡️",
+ title: `熔点设置偏高（T_m = ${tMelt}°C）`,
+ body: `电芯在达到 45°C 警戒线前未能充分触发相变平台（复合方案峰值 ${peakComp.toFixed(1)}°C）。建议将 T_m 调整至 36–42°C，让潜热更早介入控温。`
+ }),
+ bottleneck: (gap, fPure, fComp) => ({
+ level: "warn", icon: "🧱",
+ title: `纯石蜡存在明显导热瓶颈（温差 ${gap.toFixed(1)}°C）`,
+ body: `尽管纯石蜡仅融化了 ${fPure.toFixed(0)}%，但其低导热率（0.2 W/m·K）把热量堵在了电芯表面；复合膨胀石墨（k=5.0 W/m·K）将融化利用率提升至 ${fComp.toFixed(0)}%，显著拉低峰值温度。`
+ }),
+ overThick: (d, massG, pct) => ({
+ level: "warn", icon: "⚖️",
+ title: `厚度过大导致边际收益递减（d = ${d} mm）`,
+ body: `当前复合 PCM 附加质量已达 ${massG.toFixed(0)} g（占电芯质量 ${pct.toFixed(1)}%），不仅拉低电池包能量密度，还会增加外表面散热热阻。可参考右下角厚度权衡图寻找 4–8 mm 的甜蜜点。`
+ }),
+ optimal: (drop, massG, fComp) => ({
+ level: "safe", icon: "✅",
+ title: `被动热缓冲处于理想甜蜜点`,
+ body: `复合 EG-PCM 在仅增加 ${massG.toFixed(0)} g 质量的前提下，将峰值温度较自然散热压低 ${drop.toFixed(1)}°C，并调动了 ${fComp.toFixed(0)}% 的相变潜热。`
+ })
+ },
+ pitch: (s, sim) =>
+ `【PCM-Twin 模拟摘要】在 ${s.cRate}C 快充（环境 ${s.tAmb}°C，PCM 熔点 ${s.tMelt}°C，厚度 ${s.thickness} mm）工况下，` +
+ `50Ah 方形电芯自然散热峰值达 ${sim.peakBare.toFixed(1)}°C，纯石蜡 PCM (k=0.2) 为 ${sim.peakPure.toFixed(1)}°C，` +
+ `而膨胀石墨复合 EG-PCM (k=5.0) 压低至 ${sim.peakComp.toFixed(1)}°C（较基准降温 ${(sim.peakBare - sim.peakComp).toFixed(1)}°C），` +
+ `附加质量仅 ${sim.compMassG.toFixed(0)} g（占电芯 ${sim.compMassPct.toFixed(1)}%），复合端融化比例 ${sim.endMeltComp.toFixed(0)}%。`
+ },
+
+ en: {
+ pageTitle: "PCM-Twin | Interactive Phase-Change Thermal Simulator",
+ modelBadge: "Simplified Conceptual Model · Literature Parameter Ranges",
+ brandSub: "Passive PCM Thermal Buffering Digital Prototype for Fast-Charging EV Cells · Energy Storage Track",
+ btnModel: "Assumptions & Equations",
+ lblPresets: "Scenario Presets",
+ presets: {
+ daily: "Daily 1C",
+ highway: "Highway 2C",
+ supercharge: "Extreme 3C Supercharge",
+ summer: "Hot Summer 38°C",
+ wrongTm: "Wrong Melting Point (T_m=30°C)"
+ },
+ lblCRate: "C-Rate",
+ lblTAmb: "Ambient Temp (T_amb)",
+ lblTMelt: "PCM Melting Point (T_m)",
+ lblLatent: "Latent Heat (L_pure)",
+ lblThick: "PCM Thickness (d)",
+ compLHint: v => `Comp: ${v} kJ/kg (0.85×)`,
+ resetBtn: "Reset Defaults",
+ specTitle: "Reference Prismatic Cell (50 Ah)",
+ specCapLbl: "Capacity",
+ specMassLbl: "Mass / c_p",
+ specResLbl: "Effective R_eff",
+ specAreaLbl: "Contact Area A",
+ specAirLbl: "Convection h_air",
+
+ safe: "Safe",
+ caution: "Caution",
+ crit: "Critical",
+
+ kpi1Lbl: "Composite EG-PCM Peak",
+ kpi1Sub: d => `${d.toFixed(1)} °C lower vs Baseline`,
+ kpi2Lbl: "Pure vs Composite Gap",
+ kpi2Sub: "High-k conductivity gain",
+ kpi3Lbl: "Added PCM Mass (Comp)",
+ kpi3Sub: pct => `${pct.toFixed(1)}% of cell mass`,
+ kpi4Lbl: "End Melt Fraction (Comp)",
+ kpi4Sub: p => `Pure paraffin: ${p.toFixed(0)}%`,
+
+ c1Title: "Temperature Evolution (°C vs. Minutes)",
+ c1Sub: "Hover or drag to inspect temperatures across the 1200 s (20 min) fast-charge window",
+ c2Title: "PCM Melt Fraction (% vs. Minutes)",
+ c2Sub: "0% = Solid, 100% = Fully Liquidated (highlights latent heat mobilization speed)",
+ c3Title: "Thickness Trade-Off Sweep (1–15 mm)",
+ c3Sub: "Left axis: Peak Temp (°C) · Right dashed: Added Composite Mass (g)",
+
+ legBare: "Baseline (Air)",
+ legPure: "Pure Paraffin (k=0.2)",
+ legComp: "Composite EG-PCM (k=5.0)",
+ legMass: "Added Mass (g)",
+
+ axisTime: "Time (min)",
+ axisTemp: "Temperature (°C)",
+ axisMelt: "Melt Fraction (%)",
+ axisThick: "Thickness (mm)",
+ axisMass: "Mass (g)",
+ bandMelt: tm => `Melting Zone (${tm}±1°C)`,
+ line45: "Caution 45°C",
+ line55: "Critical 55°C",
+
+ phaseCharge: "Charging",
+ ttBare: "Baseline",
+ ttPure: "Pure PCM",
+ ttComp: "EG-PCM",
+ ttMelted: "melted",
+ ttThick: "Thickness",
+ ttMass: "Added Mass",
+
+ actionInfo: "<strong>Devpost &amp; Interview Ready:</strong> Export offline CSV time-series or copy a concise pitch summary with your current simulation metrics.",
+ exportCsvBtn: "Export CSV",
+ copyPitchBtn: "Copy Pitch Summary",
+ toastCsv: "Simulation CSV downloaded",
+ toastCopy: "Pitch summary copied to clipboard!",
+ footerText: "PCM-Twin · 2-Node Enthalpy Simulator · Built for the Future Materials International Student Challenge (Energy Storage Track)",
+
+ modalTitle: "Assumptions & Governing Equations",
+ modalHtml: `
+ <div class="disclaimer-box">
+ <strong>Disclaimer:</strong> All parameters reflect typical literature ranges for conceptual modeling and educational comparison only. No proprietary lab formulas or experimental datasets are used.
+ </div>
+ <div>
+ <h4>1. 2-Node Enthalpy Equations (RK2 / Heun, dt = 0.25 s)</h4>
+ <div class="eq-box">
+ <div><strong>Heat Gen:</strong> Q_gen = I² · R_eff &nbsp;(I = C_rate × 50 A, 1200 s charge window)</div>
+ <div><strong>Baseline (No PCM):</strong> C_cell · dT_c/dt = Q_gen − h_air · A · (T_c − T_amb)</div>
+ <div><strong>PCM Cell Node:</strong> C_cell · dT_c/dt = Q_gen − (T_c − T_p) / R_cp</div>
+ <div><strong>PCM Layer Node:</strong> dH_p/dt = (T_c − T_p) / R_cp − h_air · A · (T_p − T_amb)</div>
+ <div><strong>Resistance:</strong> R_cp = R_contact + (d / 2) / (k_pcm · A), R_contact = 0.015 K/W</div>
+ </div>
+ </div>
+ <div>
+ <h4>2. Piecewise Enthalpy-Temperature Inversion (ΔT_m = 2.0 °C)</h4>
+ <div class="eq-box">
+ <div>T_solid = T_m − 1.0 °C &nbsp;|&nbsp; T_liquid = T_m + 1.0 °C</div>
+ <div>H_s = m_p · c_p · T_solid &nbsp;|&nbsp; H_l = H_s + m_p · L + m_p · c_p · ΔT_m</div>
+ <div>• H_p ≤ H_s: f_l = 0, T_p = H_p / (m_p · c_p) (Solid sensible)</div>
+ <div>• H_s &lt; H_p &lt; H_l: f_l = (H_p − H_s)/(H_l − H_s), T_p = T_solid + f_l · ΔT_m (Latent plateau)</div>
+ <div>• H_p ≥ H_l: f_l = 1, T_p = T_liquid + (H_p − H_l)/(m_p · c_p) (Liquid sensible)</div>
+ </div>
+ </div>
+ <div>
+ <h4>3. Typical Literature Parameter Ranges</h4>
+ <table class="data-table">
+ <thead>
+ <tr><th>Parameter</th><th>Baseline (Air)</th><th>Pure Paraffin</th><th>Composite EG-PCM (~15 wt%)</th></tr>
+ </thead>
+ <tbody>
+ <tr><td>Thermal Cond. k (W/m·K)</td><td>—</td><td>0.2</td><td>5.0</td></tr>
+ <tr><td>Density ρ (kg/m³)</td><td>—</td><td>850</td><td>900</td></tr>
+ <tr><td>Specific Heat c_p (J/kg·K)</td><td>1000 (0.85 kg cell)</td><td>2100</td><td>1800</td></tr>
+ <tr><td>Latent Heat L (kJ/kg)</td><td>—</td><td>Slider (default 200)</td><td>0.85 × L</td></tr>
+ <tr><td>Air Convection h_air</td><td>10 W/(m²·K)</td><td>10 W/(m²·K)</td><td>10 W/(m²·K)</td></tr>
+ </tbody>
+ </table>
+ </div>
+ <div>
+ <h4>4. Scope &amp; Limitations</h4>
+ <ul class="modal-list">
+ <li><strong>Lumped-node approximation:</strong> Assumes uniform internal temperature inside both cell and PCM; neglects tab hotspots.</li>
+ <li><strong>Constant ambient &amp; resistance:</strong> R_eff is held constant across SOC/temperature; entropic heat is neglected.</li>
+ <li><strong>Simplified contact resistance:</strong> Fixed R_contact = 0.015 K/W; ignores cell aging and cyclic mechanical expansion.</li>
+ </ul>
+ </div>
+ `,
+ insights: {
+ preMelted: (tAmb, tMelt) => ({
+ level: "crit", icon: "⚠️",
+ title: `Pre-Melted PCM Warning (T_amb ${tAmb}°C ≥ T_m ${tMelt}°C − 1°C)`,
+ body: `The PCM is already melting or liquid before charging begins, exhausting its latent heat buffer. Raise T_m or add ambient pre-cooling.`
+ }),
+ highTm: (tMelt, peakComp) => ({
+ level: "warn", icon: "🌡️",
+ title: `Melting Point Set Too High (T_m = ${tMelt}°C)`,
+ body: `Cell temperature climbs past the 45°C caution line before the PCM activates (Composite peak: ${peakComp.toFixed(1)}°C). Lower T_m into 36–42°C for earlier buffering.`
+ }),
+ bottleneck: (gap, fPure, fComp) => ({
+ level: "warn", icon: "🧱",
+ title: `Pure Paraffin Conductivity Bottleneck (${gap.toFixed(1)}°C gap)`,
+ body: `Pure paraffin only melts ${fPure.toFixed(0)}% because low k (0.2 W/m·K) traps heat at the cell face. Composite EG-PCM (k=5.0 W/m·K) mobilizes ${fComp.toFixed(0)}% melt fraction and slashes peak temperature.`
+ }),
+ overThick: (d, massG, pct) => ({
+ level: "warn", icon: "⚖️",
+ title: `Excessive Thickness & Mass Penalty (d = ${d} mm)`,
+ body: `Composite PCM adds ${massG.toFixed(0)} g (${pct.toFixed(1)}% of cell mass) with diminishing cooling returns and added outer thermal resistance. Check the sweep chart for the 4–8 mm sweet spot.`
+ }),
+ optimal: (drop, massG, fComp) => ({
+ level: "safe", icon: "✅",
+ title: `Optimal Passive Thermal Buffering`,
+ body: `Composite EG-PCM lowers peak cell temperature by ${drop.toFixed(1)}°C vs Baseline air cooling while adding only ${massG.toFixed(0)} g and utilizing ${fComp.toFixed(0)}% of its latent heat.`
+ })
+ },
+ pitch: (s, sim) =>
+ `PCM-Twin (${s.cRate}C fast charge, T_amb=${s.tAmb}°C, T_m=${s.tMelt}°C, d=${s.thickness} mm): ` +
+ `Peak temperature of a 50 Ah prismatic EV cell reached ${sim.peakBare.toFixed(1)}°C with bare natural air cooling, ` +
+ `${sim.peakPure.toFixed(1)}°C with pure paraffin (k=0.2 W/m·K), and ${sim.peakComp.toFixed(1)}°C with composite EG-PCM (k=5.0 W/m·K) — ` +
+ `a ${(sim.peakBare - sim.peakComp).toFixed(1)}°C reduction at ${sim.compMassG.toFixed(0)} g added mass (${sim.compMassPct.toFixed(1)}% of cell mass) and ${sim.endMeltComp.toFixed(0)}% end melt fraction.`
+ }
+ };
+
+ // ------------------------------------------------------------------
+ // 2. PHYSICAL CONSTANTS & STATE
+ // ------------------------------------------------------------------
+ const CELL = {
+ m: 0.85,
+ cp: 1000,
+ C: 0.85 * 1000,
+ capAh: 50,
+ R_eff: 0.00175, // 1.75 mΩ
+ A: 0.045, // m²
+ h_air: 10, // W/(m²·K)
+ R_contact: 0.015, // K/W
+ dTm: 2.0, // °C mushy zone
+ tTotal: 1200, // s (20 min fast-charge window)
+ dt: 0.25 // s sub-step
+ };
+
+ const PURE = { k: 0.2, rho: 850, cp: 2100, lFactor: 1.0 };
+ const COMP = { k: 5.0, rho: 900, cp: 1800, lFactor: 0.85 };
+ const SWEEP_D = [1, 2, 3, 4, 5, 6.5, 8, 10, 12, 15];
+
+ const PRESETS = {
+ daily: { cRate: 1.0, tAmb: 25, tMelt: 38, latent: 200, thickness: 5 },
+ highway: { cRate: 2.0, tAmb: 25, tMelt: 38, latent: 200, thickness: 5 },
+ supercharge: { cRate: 3.0, tAmb: 25, tMelt: 38, latent: 200, thickness: 5 },
+ summer: { cRate: 3.0, tAmb: 38, tMelt: 44, latent: 200, thickness: 6 },
+ wrongTm: { cRate: 3.0, tAmb: 35, tMelt: 30, latent: 200, thickness: 5 }
+ };
+
+ let lang = "zh";
+ let activePreset = "supercharge";
+ let state = { ...PRESETS.supercharge };
+ let lastSim = null;
+ let lastSweep = null;
+
+ // ------------------------------------------------------------------
+ // 3. ENTHALPY METHOD 2-NODE RK2/HEUN SOLVER
+ // ------------------------------------------------------------------
+ function invertEnthalpy(H, mP, cp, Hs, Hl, tSol, dTm) {
+ if (H <= Hs) return { T: H / (mP * cp), f: 0 };
+ if (H < Hl) {
+ const f = (H - Hs) / (Hl - Hs);
+ return { T: tSol + f * dTm, f };
+ }
+ return { T: tSol + dTm + (H - Hl) / (mP * cp), f: 1 };
+ }
+
+ function simulate(params, sampleEverySec = 10) {
+ const I = params.cRate * CELL.capAh;
+ const Q = I * I * CELL.R_eff;
+ const dt = CELL.dt;
+ const steps = Math.round(CELL.tTotal / dt);
+ const sampleEvery = Math.max(1, Math.round(sampleEverySec / dt));
+
+ const tSol = params.tMelt - CELL.dTm / 2;
+
+ function initNode(mat) {
+ const d_m = params.thickness / 1000;
+ const mP = mat.rho * CELL.A * d_m;
+ const L = params.latent * 1000 * mat.lFactor;
+ const R_cond = (d_m / 2) / (mat.k * CELL.A);
+ const R_cp = R_cond + CELL.R_contact;
+ const Hs = mP * mat.cp * tSol;
+ const Hl = Hs + mP * L + mP * mat.cp * CELL.dTm;
+ const H0 = mP * mat.cp * params.tAmb;
+ const inv0 = invertEnthalpy(H0, mP, mat.cp, Hs, Hl, tSol, CELL.dTm);
+ return { mP, cp: mat.cp, R_cp, Hs, Hl, H: H0, Tc: params.tAmb, Tp: inv0.T, f: inv0.f };
+ }
+
+ let Tc_bare = params.tAmb;
+ const pure = initNode(PURE);
+ const comp = initNode(COMP);
+
+ const times = [], tBare = [], tPureC = [], tPureP = [], fPure = [], tCompC = [], tCompP = [], fComp = [];
+ let peakBare = Tc_bare, peakPure = pure.Tc, peakComp = comp.Tc;
+
+ function record(tSec) {
+ times.push(tSec);
+ tBare.push(Tc_bare);
+ tPureC.push(pure.Tc);
+ tPureP.push(pure.Tp);
+ fPure.push(pure.f * 100);
+ tCompC.push(comp.Tc);
+ tCompP.push(comp.Tp);
+ fComp.push(comp.f * 100);
+ }
+
+ record(0);
+
+ for (let i = 1; i <= steps; i++) {
+ // Baseline (Heun / RK2)
+ const k1b = (Q - CELL.h_air * CELL.A * (Tc_bare - params.tAmb)) / CELL.C;
+ const barePred = Tc_bare + dt * k1b;
+ const k2b = (Q - CELL.h_air * CELL.A * (barePred - params.tAmb)) / CELL.C;
+ Tc_bare += 0.5 * dt * (k1b + k2b);
+
+ // 2-Node PCM step (Heun / RK2)
+ function stepNode(n) {
+ const p1 = invertEnthalpy(n.H, n.mP, n.cp, n.Hs, n.Hl, tSol, CELL.dTm);
+ const q1 = (n.Tc - p1.T) / n.R_cp;
+ const k1c = (Q - q1) / CELL.C;
+ const k1h = q1 - CELL.h_air * CELL.A * (p1.T - params.tAmb);
+
+ const TcPred = n.Tc + dt * k1c;
+ const HPred = n.H + dt * k1h;
+ const p2 = invertEnthalpy(HPred, n.mP, n.cp, n.Hs, n.Hl, tSol, CELL.dTm);
+ const q2 = (TcPred - p2.T) / n.R_cp;
+ const k2c = (Q - q2) / CELL.C;
+ const k2h = q2 - CELL.h_air * CELL.A * (p2.T - params.tAmb);
+
+ n.Tc += 0.5 * dt * (k1c + k2c);
+ n.H += 0.5 * dt * (k1h + k2h);
+ const end = invertEnthalpy(n.H, n.mP, n.cp, n.Hs, n.Hl, tSol, CELL.dTm);
+ n.Tp = end.T;
+ n.f = end.f;
+ }
+
+ stepNode(pure);
+ stepNode(comp);
+
+ if (Tc_bare > peakBare) peakBare = Tc_bare;
+ if (pure.Tc > peakPure) peakPure = pure.Tc;
+ if (comp.Tc > peakComp) peakComp = comp.Tc;
+
+ if (i % sampleEvery === 0 || i === steps) record(i * dt);
+ }
+
+ return {
+ times, tBare, tPureC, tPureP, fPure, tCompC, tCompP, fComp,
+ peakBare, peakPure, peakComp,
+ Q, I,
+ compMassG: comp.mP * 1000,
+ compMassPct: (comp.mP / CELL.m) * 100,
+ endMeltPure: fPure[fPure.length - 1],
+ endMeltComp: fComp[fComp.length - 1]
+ };
+ }
+
+ function computeSweep(params) {
+ return SWEEP_D.map(d => {
+ const s = simulate({ ...params, thickness: d }, 30);
+ return { d, peakPure: s.peakPure, peakComp: s.peakComp, massG: s.compMassG };
+ });
+ }
+
+ // ------------------------------------------------------------------
+ // 4. DPR-SCALED OFFLINE CANVAS CHARTS
+ // ------------------------------------------------------------------
+ function prepCanvas(canvas) {
+ const rect = canvas.getBoundingClientRect();
+ const dpr = window.devicePixelRatio || 1;
+ canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+ canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+ const ctx = canvas.getContext("2d");
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ return { ctx, w: rect.width, h: rect.height };
+ }
+
+ function drawAxes(ctx, pad, w, h, xMin, xMax, yMin, yMax, yLbl, xLbl, ySteps = 5, xSteps = 5) {
+ const pw = w - pad.left - pad.right;
+ const ph = h - pad.top - pad.bottom;
+ ctx.strokeStyle = "#E2E8F0";
+ ctx.lineWidth = 1;
+ ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+ ctx.fillStyle = "#64748B";
+
+ ctx.textAlign = "right";
+ ctx.textBaseline = "middle";
+ for (let i = 0; i <= ySteps; i++) {
+ const v = yMin + (i / ySteps) * (yMax - yMin);
+ const y = pad.top + ph - (i / ySteps) * ph;
+ ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + pw, y); ctx.stroke();
+ ctx.fillText(v.toFixed(0), pad.left - 8, y);
+ }
+
+ ctx.textAlign = "center";
+ ctx.textBaseline = "top";
+ for (let i = 0; i <= xSteps; i++) {
+ const v = xMin + (i / xSteps) * (xMax - xMin);
+ const x = pad.left + (i / xSteps) * pw;
+ ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + ph); ctx.stroke();
+ ctx.fillText(v.toFixed(0), x, pad.top + ph + 7);
+ }
+
+ ctx.font = '600 11px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+ ctx.fillStyle = "#475569";
+ ctx.textAlign = "center";
+ ctx.fillText(xLbl, pad.left + pw / 2, h - 14);
+
+ ctx.save();
+ ctx.translate(14, pad.top + ph / 2);
+ ctx.rotate(-Math.PI / 2);
+ ctx.fillText(yLbl, 0, 0);
+ ctx.restore();
+ }
+
+ let hoverTemp = null, hoverMelt = null, hoverSweep = null;
+
+ function drawTempChart() {
+ if (!lastSim) return;
+ const t = I18N[lang];
+ const { ctx, w, h } = prepCanvas(document.getElementById("tempChart"));
+ const pad = { top: 20, right: 20, bottom: 42, left: 48 };
+ const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+
+ const maxVal = Math.max(lastSim.peakBare, lastSim.peakPure, lastSim.peakComp, 58);
+ const yMin = Math.floor(Math.min(state.tAmb - 2, 15) / 5) * 5;
+ const yMax = Math.ceil((maxVal + 4) / 5) * 5;
+
+ const xPx = s => pad.left + (s / CELL.tTotal) * pw;
+ const yPx = v => pad.top + ph - ((v - yMin) / (yMax - yMin)) * ph;
+
+ drawAxes(ctx, pad, w, h, 0, CELL.tTotal / 60, yMin, yMax, t.axisTemp, t.axisTime, 6, 5);
+
+ // Shaded melting zone band (Tm ± 1°C)
+ const yTop = yPx(state.tMelt + 1), yBot = yPx(state.tMelt - 1);
+ ctx.fillStyle = "rgba(13, 148, 136, 0.13)";
+ ctx.fillRect(pad.left, yTop, pw, yBot - yTop);
+ ctx.font = '600 10.5px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+ ctx.fillStyle = "#0F766E";
+ ctx.textAlign = "left";
+ ctx.fillText(t.bandMelt(state.tMelt), pad.left + 6, yTop - 5);
+
+ // Threshold lines
+ if (45 >= yMin && 45 <= yMax) {
+ const y45 = yPx(45);
+ ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#D97706"; ctx.lineWidth = 1.3;
+ ctx.beginPath(); ctx.moveTo(pad.left, y45); ctx.lineTo(pad.left + pw, y45); ctx.stroke(); ctx.restore();
+ ctx.fillStyle = "#B45309"; ctx.textAlign = "right"; ctx.fillText(t.line45, pad.left + pw - 4, y45 - 5);
+ }
+ if (55 >= yMin && 55 <= yMax) {
+ const y55 = yPx(55);
+ ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = "#DC2626"; ctx.lineWidth = 1.4;
+ ctx.beginPath(); ctx.moveTo(pad.left, y55); ctx.lineTo(pad.left + pw, y55); ctx.stroke(); ctx.restore();
+ ctx.fillStyle = "#DC2626"; ctx.textAlign = "right"; ctx.fillText(t.line55, pad.left + pw - 4, y55 - 5);
+ }
+
+ function line(arr, color, width, dash = []) {
+ ctx.save();
+ ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.setLineDash(dash);
+ ctx.beginPath();
+ for (let i = 0; i < arr.length; i++) {
+ const x = xPx(lastSim.times[i]), y = yPx(arr[i]);
+ if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+ }
+ ctx.stroke(); ctx.restore();
+ }
+
+ line(lastSim.tBare, "#DC2626", 2.4, [6, 4]);
+ line(lastSim.tPureC, "#D97706", 2.4);
+ line(lastSim.tCompC, "#0D9488", 3.0);
+
+ if (hoverTemp !== null) {
+ const x = xPx(lastSim.times[hoverTemp]);
+ ctx.strokeStyle = "rgba(15,23,42,0.28)"; ctx.lineWidth = 1;
+ ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + ph); ctx.stroke();
+ [
+ [lastSim.tBare[hoverTemp], "#DC2626"],
+ [lastSim.tPureC[hoverTemp], "#D97706"],
+ [lastSim.tCompC[hoverTemp], "#0D9488"]
+ ].forEach(([val, col]) => {
+ ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, yPx(val), 4.5, 0, Math.PI * 2); ctx.fill();
+ ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.5; ctx.stroke();
+ });
+ }
+ }
+
+ function drawMeltChart() {
+ if (!lastSim) return;
+ const t = I18N[lang];
+ const { ctx, w, h } = prepCanvas(document.getElementById("meltChart"));
+ const pad = { top: 18, right: 18, bottom: 40, left: 46 };
+ const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+
+ const xPx = s => pad.left + (s / CELL.tTotal) * pw;
+ const yPx = v => pad.top + ph - (v / 100) * ph;
+
+ drawAxes(ctx, pad, w, h, 0, CELL.tTotal / 60, 0, 100, t.axisMelt, t.axisTime, 5, 5);
+
+ function area(arr, stroke, fill) {
+ ctx.beginPath(); ctx.moveTo(xPx(0), yPx(0));
+ for (let i = 0; i < arr.length; i++) ctx.lineTo(xPx(lastSim.times[i]), yPx(arr[i]));
+ ctx.lineTo(xPx(CELL.tTotal), yPx(0)); ctx.closePath();
+ ctx.fillStyle = fill; ctx.fill();
+
+ ctx.strokeStyle = stroke; ctx.lineWidth = 2.4;
+ ctx.beginPath();
+ for (let i = 0; i < arr.length; i++) {
+ const x = xPx(lastSim.times[i]), y = yPx(arr[i]);
+ if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+ }
+ ctx.stroke();
+ }
+
+ area(lastSim.fPure, "#D97706", "rgba(217, 119, 6, 0.12)");
+ area(lastSim.fComp, "#0D9488", "rgba(13, 148, 136, 0.15)");
+
+ if (hoverMelt !== null) {
+ const x = xPx(lastSim.times[hoverMelt]);
+ ctx.strokeStyle = "rgba(15,23,42,0.28)";
+ ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + ph); ctx.stroke();
+ [[lastSim.fPure[hoverMelt], "#D97706"], [lastSim.fComp[hoverMelt], "#0D9488"]].forEach(([val, col]) => {
+ ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, yPx(val), 4, 0, Math.PI * 2); ctx.fill();
+ ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.5; ctx.stroke();
+ });
+ }
+ }
+
+ function drawSweepChart() {
+ if (!lastSweep) return;
+ const t = I18N[lang];
+ const { ctx, w, h } = prepCanvas(document.getElementById("sweepChart"));
+ const pad = { top: 18, right: 48, bottom: 40, left: 46 };
+ const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+
+ const minT = Math.min(...lastSweep.map(p => Math.min(p.peakPure, p.peakComp)));
+ const maxT = Math.max(...lastSweep.map(p => Math.max(p.peakPure, p.peakComp)));
+ const yMin = Math.floor((minT - 3) / 5) * 5;
+ const yMax = Math.ceil((maxT + 3) / 5) * 5;
+ const mMax = Math.ceil(Math.max(...lastSweep.map(p => p.massG), 300) / 100) * 100;
+
+ const xPx = d => pad.left + ((d - 1) / 14) * pw;
+ const yPx = v => pad.top + ph - ((v - yMin) / (yMax - yMin)) * ph;
+ const mPx = m => pad.top + ph - (m / mMax) * ph;
+
+ drawAxes(ctx, pad, w, h, 1, 15, yMin, yMax, t.axisTemp, t.axisThick, 5, 7);
+
+ // Right Y axis labels (grams)
+ ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+ ctx.fillStyle = "#64748B"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+ for (let i = 0; i <= 5; i++) {
+ const val = (i / 5) * mMax;
+ ctx.fillText(`${val.toFixed(0)}g`, pad.left + pw + 6, pad.top + ph - (i / 5) * ph);
+ }
+
+ // Current thickness marker
+ const xc = xPx(state.thickness);
+ ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = "#0284C7"; ctx.lineWidth = 1.5;
+ ctx.beginPath(); ctx.moveTo(xc, pad.top); ctx.lineTo(xc, pad.top + ph); ctx.stroke(); ctx.restore();
+ ctx.font = '700 10.5px ui-monospace, monospace'; ctx.fillStyle = "#0284C7";
+ ctx.textAlign = state.thickness > 12 ? "right" : "left";
+ ctx.fillText(`${state.thickness} mm`, xc + (state.thickness > 12 ? -4 : 4), pad.top + 8);
+
+ // Mass dashed line
+ ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "#64748B"; ctx.lineWidth = 2;
+ ctx.beginPath();
+ lastSweep.forEach((p, i) => {
+ const x = xPx(p.d), y = mPx(p.massG);
+ if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+ });
+ ctx.stroke(); ctx.restore();
+
+ function sLine(key, color) {
+ ctx.strokeStyle = color; ctx.lineWidth = 2.4;
+ ctx.beginPath();
+ lastSweep.forEach((p, i) => {
+ const x = xPx(p.d), y = yPx(p[key]);
+ if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+ });
+ ctx.stroke();
+ lastSweep.forEach((p, i) => {
+ ctx.fillStyle = color; ctx.beginPath();
+ ctx.arc(xPx(p.d), yPx(p[key]), hoverSweep === i ? 5 : 3, 0, Math.PI * 2);
+ ctx.fill();
+ });
+ }
+ sLine("peakPure", "#D97706");
+ sLine("peakComp", "#0D9488");
+ }
+
+ // ------------------------------------------------------------------
+ // 5. TOOLTIP BINDINGS
+ // ------------------------------------------------------------------
+ function bindTimeTip(canvasId, tipId, kind) {
+ const canvas = document.getElementById(canvasId);
+ const tip = document.getElementById(tipId);
+ function move(clientX) {
+ if (!lastSim) return;
+ const t = I18N[lang];
+ const rect = canvas.getBoundingClientRect();
+ const padL = kind === "temp" ? 48 : 46, padR = kind === "temp" ? 20 : 18;
+ const frac = Math.max(0, Math.min(1, (clientX - rect.left - padL) / (rect.width - padL - padR)));
+ const idx = Math.round(frac * (lastSim.times.length - 1));
+ if (kind === "temp") { hoverTemp = idx; drawTempChart(); } else { hoverMelt = idx; drawMeltChart(); }
+
+ const min = (lastSim.times[idx] / 60).toFixed(1);
+ if (kind === "temp") {
+ tip.innerHTML =
+ `<div style="color:#CBD5E1">${min} min · ${t.phaseCharge}</div>` +
+ `<div style="color:#FCA5A5">${t.ttBare}: ${lastSim.tBare[idx].toFixed(1)} °C</div>` +
+ `<div style="color:#FCD34D">${t.ttPure}: ${lastSim.tPureC[idx].toFixed(1)} °C</div>` +
+ `<div style="color:#5EEAD4">${t.ttComp}: ${lastSim.tCompC[idx].toFixed(1)} °C</div>`;
+ } else {
+ tip.innerHTML =
+ `<div style="color:#CBD5E1">${min} min</div>` +
+ `<div style="color:#FCD34D">${t.ttPure}: ${lastSim.fPure[idx].toFixed(1)}% ${t.ttMelted}</div>` +
+ `<div style="color:#5EEAD4">${t.ttComp}: ${lastSim.fComp[idx].toFixed(1)}% ${t.ttMelted}</div>`;
+ }
+ tip.style.display = "block";
+ tip.style.left = `${Math.min(rect.width - 165, Math.max(8, clientX - rect.left + 12))}px`;
+ tip.style.top = "12px";
+ }
+ canvas.addEventListener("mousemove", e => move(e.clientX));
+ canvas.addEventListener("touchmove", e => { if (e.touches[0]) move(e.touches[0].clientX); }, { passive: true });
+ const off = () => {
+ tip.style.display = "none";
+ if (kind === "temp") { hoverTemp = null; drawTempChart(); } else { hoverMelt = null; drawMeltChart(); }
+ };
+ canvas.addEventListener("mouseleave", off);
+ canvas.addEventListener("touchend", off);
+ }
+
+ function bindSweepTip() {
+ const canvas = document.getElementById("sweepChart");
+ const tip = document.getElementById("sweepTooltip");
+ function move(clientX) {
+ if (!lastSweep) return;
+ const t = I18N[lang];
+ const rect = canvas.getBoundingClientRect();
+ const frac = Math.max(0, Math.min(1, (clientX - rect.left - 46) / (rect.width - 94)));
+ const targetD = 1 + frac * 14;
+ let best = 0, minDist = Infinity;
+ lastSweep.forEach((p, i) => { const dist = Math.abs(p.d - targetD); if (dist < minDist) { minDist = dist; best = i; } });
+ hoverSweep = best; drawSweepChart();
+ const p = lastSweep[best];
+ tip.innerHTML =
+ `<div style="color:#CBD5E1">${t.ttThick}: ${p.d} mm</div>` +
+ `<div style="color:#FCD34D">${t.ttPure}: ${p.peakPure.toFixed(1)} °C</div>` +
+ `<div style="color:#5EEAD4">${t.ttComp}: ${p.peakComp.toFixed(1)} °C</div>` +
+ `<div style="color:#E2E8F0">${t.ttMass}: ${p.massG.toFixed(0)} g</div>`;
+ tip.style.display = "block";
+ tip.style.left = `${Math.min(rect.width - 165, Math.max(8, clientX - rect.left + 12))}px`;
+ tip.style.top = "12px";
+ }
+ canvas.addEventListener("mousemove", e => move(e.clientX));
+ canvas.addEventListener("touchmove", e => { if (e.touches[0]) move(e.touches[0].clientX); }, { passive: true });
+ const off = () => { tip.style.display = "none"; hoverSweep = null; drawSweepChart(); };
+ canvas.addEventListener("mouseleave", off);
+ canvas.addEventListener("touchend", off);
+ }
+
+ // ------------------------------------------------------------------
+ // 6. UI RENDERING & LANGUAGE SWITCH (Zero State Reset)
+ // ------------------------------------------------------------------
+ function setPill(el, temp) {
+ const t = I18N[lang];
+ if (temp < 45) { el.className = "pill pill-safe"; el.textContent = t.safe; }
+ else if (temp <= 55) { el.className = "pill pill-caution"; el.textContent = t.caution; }
+ else { el.className = "pill pill-crit"; el.textContent = t.crit; }
+ }
+
+ function applyStaticText() {
+ const t = I18N[lang];
+ document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+ document.title = t.pageTitle;
+ document.getElementById("modelBadge").textContent = t.modelBadge;
+ document.getElementById("brandSub").textContent = t.brandSub;
+ document.getElementById("openModalBtn").textContent = t.btnModel;
+ document.getElementById("lblPresets").textContent = t.lblPresets;
+
+ document.querySelectorAll(".preset-btn").forEach(btn => {
+ btn.textContent = t.presets[btn.dataset.preset];
+ btn.classList.toggle("active", btn.dataset.preset === activePreset);
+ });
+
+ document.getElementById("lblCRate").textContent = t.lblCRate;
+ document.getElementById("lblTAmb").textContent = t.lblTAmb;
+ document.getElementById("lblTMelt").textContent = t.lblTMelt;
+ document.getElementById("lblLatent").textContent = t.lblLatent;
+ document.getElementById("lblThick").textContent = t.lblThick;
+ document.getElementById("resetBtn").textContent = t.resetBtn;
+
+ document.getElementById("specTitle").textContent = t.specTitle;
+ document.getElementById("specCapLbl").textContent = t.specCapLbl;
+ document.getElementById("specMassLbl").textContent = t.specMassLbl;
+ document.getElementById("specResLbl").textContent = t.specResLbl;
+ document.getElementById("specAreaLbl").textContent = t.specAreaLbl;
+ document.getElementById("specAirLbl").textContent = t.specAirLbl;
+
+ document.getElementById("kpi1Lbl").textContent = t.kpi1Lbl;
+ document.getElementById("kpi2Lbl").textContent = t.kpi2Lbl;
+ document.getElementById("kpi3Lbl").textContent = t.kpi3Lbl;
+ document.getElementById("kpi4Lbl").textContent = t.kpi4Lbl;
+
+ document.getElementById("c1Title").textContent = t.c1Title;
+ document.getElementById("c1Sub").textContent = t.c1Sub;
+ document.getElementById("c2Title").textContent = t.c2Title;
+ document.getElementById("c2Sub").textContent = t.c2Sub;
+ document.getElementById("c3Title").textContent = t.c3Title;
+ document.getElementById("c3Sub").textContent = t.c3Sub;
+
+ document.getElementById("legBare").textContent = t.legBare;
+ document.getElementById("legPure").textContent = t.legPure;
+ document.getElementById("legComp").textContent = t.legComp;
+ document.getElementById("legPure2").textContent = t.legPure;
+ document.getElementById("legComp2").textContent = t.legComp;
+ document.getElementById("legPure3").textContent = t.legPure;
+ document.getElementById("legComp3").textContent = t.legComp;
+ document.getElementById("legMass3").textContent = t.legMass;
+
+ document.getElementById("actionInfo").innerHTML = t.actionInfo;
+ document.getElementById("exportCsvBtn").textContent = t.exportCsvBtn;
+ document.getElementById("copyPitchBtn").textContent = t.copyPitchBtn;
+ document.getElementById("footerText").textContent = t.footerText;
+
+ document.getElementById("modalTitle").textContent = t.modalTitle;
+ document.getElementById("modalBody").innerHTML = t.modalHtml;
+
+ document.getElementById("langZhBtn").classList.toggle("active", lang === "zh");
+ document.getElementById("langEnBtn").classList.toggle("active", lang === "en");
+ }
+
+ function renderDynamic() {
+ const t = I18N[lang];
+ const I = state.cRate * CELL.capAh;
+ const Q = I * I * CELL.R_eff;
+
+ document.getElementById("valCRate").textContent = `${state.cRate.toFixed(1)} C`;
+ document.getElementById("hintPower").textContent = `${I.toFixed(0)} A · ${Q.toFixed(1)} W`;
+ document.getElementById("valTAmb").textContent = `${state.tAmb} °C`;
+ document.getElementById("valTMelt").textContent = `${state.tMelt} °C`;
+ document.getElementById("valLatent").textContent = `${state.latent} kJ/kg`;
+ document.getElementById("hintCompL").textContent = t.compLHint(Math.round(state.latent * 0.85));
+ document.getElementById("valThick").textContent = `${state.thickness} mm`;
+
+ lastSim = simulate(state, 10);
+ lastSweep = computeSweep(state);
+
+ // KPI Cards
+ document.getElementById("kpi1Val").textContent = `${lastSim.peakComp.toFixed(1)} °C`;
+ document.getElementById("kpi1Sub").textContent = t.kpi1Sub(lastSim.peakBare - lastSim.peakComp);
+ setPill(document.getElementById("kpi1Pill"), lastSim.peakComp);
+
+ const gap = lastSim.peakPure - lastSim.peakComp;
+ document.getElementById("kpi2Val").textContent = `${gap >= 0 ? "+" : ""}${gap.toFixed(1)} °C`;
+ document.getElementById("kpi2Sub").textContent = t.kpi2Sub;
+ setPill(document.getElementById("kpi2Pill"), lastSim.peakPure);
+
+ document.getElementById("kpi3Val").textContent = `${lastSim.compMassG.toFixed(0)} g`;
+ document.getElementById("kpi3Sub").textContent = t.kpi3Sub(lastSim.compMassPct);
+
+ document.getElementById("kpi4Val").textContent = `${lastSim.endMeltComp.toFixed(0)}%`;
+ document.getElementById("kpi4Sub").textContent = t.kpi4Sub(lastSim.endMeltPure);
+
+ // Dynamic Engineering Insight Banner
+ let ins;
+ if (state.tAmb >= state.tMelt - 1) {
+ ins = t.insights.preMelted(state.tAmb, state.tMelt);
+ } else if (state.tMelt >= 47 && lastSim.peakComp >= 45) {
+ ins = t.insights.highTm(state.tMelt, lastSim.peakComp);
+ } else if (gap >= 3.5) {
+ ins = t.insights.bottleneck(gap, lastSim.endMeltPure, lastSim.endMeltComp);
+ } else if (state.thickness >= 10) {
+ ins = t.insights.overThick(state.thickness, lastSim.compMassG, lastSim.compMassPct);
+ } else {
+ ins = t.insights.optimal(lastSim.peakBare - lastSim.peakComp, lastSim.compMassG, lastSim.endMeltComp);
+ }
+
+ const banner = document.getElementById("insightBanner");
+ banner.className = `insight${ins.level === "warn" ? " warn" : ins.level === "crit" ? " crit" : ""}`;
+ document.getElementById("insightIcon").textContent = ins.icon;
+ document.getElementById("insightTitle").textContent = ins.title;
+ document.getElementById("insightBody").textContent = ins.body;
+
+ drawTempChart();
+ drawMeltChart();
+ drawSweepChart();
+ }
+
+ function updateAll() {
+ applyStaticText();
+ renderDynamic();
+ }
+
+ function showToast(msg) {
+ const el = document.getElementById("toast");
+ el.textContent = msg;
+ el.classList.add("show");
+ setTimeout(() => el.classList.remove("show"), 2300);
+ }
+
+ // ------------------------------------------------------------------
+ // 7. EVENT LISTENERS
+ // ------------------------------------------------------------------
+ document.getElementById("langZhBtn").addEventListener("click", () => { lang = "zh"; updateAll(); });
+ document.getElementById("langEnBtn").addEventListener("click", () => { lang = "en"; updateAll(); });
+
+ function syncSliders() {
+ document.getElementById("cRateSlider").value = state.cRate;
+ document.getElementById("tAmbSlider").value = state.tAmb;
+ document.getElementById("tMeltSlider").value = state.tMelt;
+ document.getElementById("latentSlider").value = state.latent;
+ document.getElementById("thickSlider").value = state.thickness;
+ }
+
+ document.querySelectorAll(".preset-btn").forEach(btn => {
+ btn.addEventListener("click", () => {
+ activePreset = btn.dataset.preset;
+ state = { ...PRESETS[activePreset] };
+ syncSliders();
+ updateAll();
+ });
+ });
+
+ const onSlider = (id, key) => {
+ document.getElementById(id).addEventListener("input", e => {
+ activePreset = "";
+ state[key] = Number(e.target.value);
+ document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+ renderDynamic();
+ });
+ };
+ onSlider("cRateSlider", "cRate");
+ onSlider("tAmbSlider", "tAmb");
+ onSlider("tMeltSlider", "tMelt");
+ onSlider("latentSlider", "latent");
+ onSlider("thickSlider", "thickness");
+
+ document.getElementById("resetBtn").addEventListener("click", () => {
+ activePreset = "supercharge";
+ state = { ...PRESETS.supercharge };
+ syncSliders();
+ updateAll();
+ });
+
+ // Export CSV
+ document.getElementById("exportCsvBtn").addEventListener("click", () => {
+ if (!lastSim) return;
+ const header = lang === "zh"
+ ? "时间_s,自然散热_C,纯石蜡电芯_C,纯石蜡PCM_C,纯石蜡融化比例_%,复合电芯_C,复合PCM_C,复合融化比例_%"
+ : "time_s,T_baseline,T_pure_cell,T_pure_pcm,f_pure_pct,T_comp_cell,T_comp_pcm,f_comp_pct";
+ const rows = [header];
+ for (let i = 0; i < lastSim.times.length; i++) {
+ rows.push([
+ lastSim.times[i].toFixed(0),
+ lastSim.tBare[i].toFixed(2),
+ lastSim.tPureC[i].toFixed(2),
+ lastSim.tPureP[i].toFixed(2),
+ lastSim.fPure[i].toFixed(2),
+ lastSim.tCompC[i].toFixed(2),
+ lastSim.tCompP[i].toFixed(2),
+ lastSim.fComp[i].toFixed(2)
+ ].join(","));
+ }
+ const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement("a");
+ a.href = url;
+ a.download = `pcm-twin_${lang}_${state.cRate}C_${state.thickness}mm.csv`;
+ document.body.appendChild(a); a.click(); a.remove();
+ URL.revokeObjectURL(url);
+ showToast(I18N[lang].toastCsv);
+ });
+
+ // Copy Pitch Summary (offline execCommand fallback)
+ document.getElementById("copyPitchBtn").addEventListener("click", () => {
+ if (!lastSim) return;
+ const text = I18N[lang].pitch(state, lastSim);
+ const ta = document.createElement("textarea");
+ ta.value = text;
+ ta.style.position = "fixed";
+ ta.style.opacity = "0";
+ document.body.appendChild(ta);
+ ta.select();
+ try { document.execCommand("copy"); showToast(I18N[lang].toastCopy); } catch (e) {}
+ ta.remove();
+ });
+
+ // Modal
+ const modal = document.getElementById("modelModal");
+ document.getElementById("openModalBtn").addEventListener("click", () => modal.classList.add("open"));
+ document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
+ modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("open"); });
+
+ // Tooltips & Responsive Resize
+ bindTimeTip("tempChart", "tempTooltip", "temp");
+ bindTimeTip("meltChart", "meltTooltip", "melt");
+ bindSweepTip();
+
+ const ro = new ResizeObserver(() => {
+ drawTempChart();
+ drawMeltChart();
+ drawSweepChart();
+ });
+ ro.observe(document.querySelector(".main"));
+
+ // Boot
+ window.addEventListener("load", () => {
+ syncSliders();
+ updateAll();
+ });
+ })();
+ </script>
+</body>
+</html>

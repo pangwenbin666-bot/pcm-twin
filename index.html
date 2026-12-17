@@ -1281,7 +1281,7 @@
  const R_cp = R_cond + CELL.R_contact;
  const Hs = mP * mat.cp * tSol;
  const Hl = Hs + mP * L + mP * mat.cp * CELL.dTm;
- const H0 = mP * mat.cp * params.tAmb;
+ const H0 = params.tAmb <= tSol ? mP * mat.cp * params.tAmb : params.tAmb < tSol + CELL.dTm ? Hs + ((params.tAmb - tSol) / CELL.dTm) * (Hl - Hs) : Hl + mP * mat.cp * (params.tAmb - tSol - CELL.dTm);
  const inv0 = invertEnthalpy(H0, mP, mat.cp, Hs, Hl, tSol, CELL.dTm);
  return { mP, cp: mat.cp, R_cp, Hs, Hl, H: H0, Tc: params.tAmb, Tp: inv0.T, f: inv0.f };
  }
